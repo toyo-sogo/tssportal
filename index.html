@@ -524,21 +524,37 @@
       }
     }
 
-    <script>
-  window.addEventListener("message", function(event) {
-    // 既存の処理（TSS_BADGE_UPDATE など）があればこのまま残す
+    // GASからの合図（バッジ更新・ログイン・ログアウト・GA4画面切り替え）を受け取る処理
+    window.addEventListener("message", function(event) {
+      if (!event.data) return;
 
-    // ★追加：GAS側から「画面が切り替わった」という合図を受け取ったとき
-    if (event.data && event.data.type === "TSS_PAGE_VIEW") {
-      if (typeof gtag === 'function') {
-        gtag('event', 'page_view', {
-          page_title: event.data.pageTitle,
-          page_location: "https://script.google.com/TSS-Connect?page=" + event.data.pageKey
+      if (event.data.type === "TSS_BADGE_UPDATE") {
+        updatePwaAppBadge(event.data.count, event.data.unreadMsgCount);
+      }
+
+      // ★対策2-④：ログイン完了時の重複防止ログイン
+      if (event.data.type === "TSS_LOGIN" && event.data.userId) {
+        const empId = String(event.data.userId).trim();
+        localStorage.setItem("tss_emp_id", empId);
+        OneSignalDeferred.push(async function(OneSignal) {
+          await loginOneSignalOnce(OneSignal, empId);
         });
       }
-    }
-  });
-</script>
+
+      if (event.data.type === "TSS_LOGOUT") {
+        window.location.reload();
+      }
+
+      // ★今回追加：GAS側から「画面が切り替わった」という合図を受け取ってGA4を飛ばす
+      if (event.data.type === "TSS_PAGE_VIEW") {
+        if (typeof gtag === 'function') {
+          gtag('event', 'page_view', {
+            page_title: event.data.pageTitle,
+            page_location: "https://script.google.com/TSS-Connect?page=" + event.data.pageKey
+          });
+        }
+      }
+    });
   </script>
   <style>
     body, html {
